@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E6FD9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="รายจ่าย">
+<title>บันทึกรายจ่าย</title>
+<style>
+:root{
+  --blue:#1E6FD9;--blue-d:#0B4FA8;--blue-l:#E3EEFD;--bg:#F2F7FF;--card:#fff;
+  --text:#0F2A4A;--muted:#5B7290;--line:#D6E4F5;
+  --warn:#F59E0B;--warn-bg:#FFF4DE;--warn-t:#8A5300;--danger:#DC2626;--ok:#15803D;
+  --tab-h:64px;color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI","Sarabun",sans-serif;
+  font-size:17px;line-height:1.5;
+  padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 20px);
+}
+body.no-tabs{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.topbar{position:sticky;top:0;z-index:10;background:var(--blue);color:#fff;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;box-shadow:0 2px 8px rgba(11,79,168,.25)}
+.topbar h1{margin:0 auto;max-width:560px;font-size:20px;font-weight:700}
+main{max-width:560px;margin:0 auto;padding:16px}
+h2.h{font-size:18px;margin:0 0 10px}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 3px rgba(15,42,74,.08);margin-bottom:14px}
+.muted{color:var(--muted)}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}
+.center{text-align:center}
+.stack>*+*{margin-top:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:16px;
+  font:inherit;font-size:18px;font-weight:600;cursor:pointer;padding:12px 16px;text-decoration:none;text-align:center;line-height:1.25}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.5}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-xl{min-height:80px;font-size:20px;border-radius:20px}
+.btn-soft{background:var(--blue-l);color:var(--blue-d)}
+.btn-outline{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+.btn-danger{background:#FDECEC;color:var(--danger)}
+.btn svg,.ic-svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.link{background:none;border:0;color:var(--blue);font:inherit;font-size:14px;font-weight:600;padding:4px 8px;cursor:pointer;display:block;margin:0 auto}
+
+/* tab bar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);
+  background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:var(--tab-h);
+  color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;gap:2px}
+.tabbar a.active{color:var(--blue)}
+.tabbar a.active svg{stroke-width:2.4}
+.tabbar svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.no-tabs .tabbar{display:none}
+
+/* hero / totals */
+.hero{background:linear-gradient(135deg,var(--blue),var(--blue-d));color:#fff}
+.hero .muted{color:#CFE1FB}
+.big{font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+.total{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.total .count{color:#CFE1FB;font-size:15px;white-space:nowrap}
+.compare{font-size:14px;margin-top:4px;color:#E5F0FF}
+.notice{border:2px solid var(--warn);background:var(--warn-bg)}
+.notice p{margin:4px 0 12px;color:var(--warn-t)}
+
+/* banners */
+.banner{border-radius:14px;padding:12px 14px;font-weight:600;margin-bottom:14px;font-size:16px}
+.banner.warn{background:var(--warn-bg);color:var(--warn-t);border:2px solid var(--warn)}
+.banner.ok{background:#E8F7EE;color:var(--ok)}
+
+/* preview */
+.preview summary{font-weight:600;color:var(--blue);cursor:pointer;min-height:32px}
+.preview img{display:block;width:100%;max-height:260px;object-fit:contain;margin-top:10px;border-radius:12px;background:#EEF3FA;cursor:zoom-in}
+.preview img.full{max-height:none;cursor:zoom-out}
+
+/* form fields */
+.field{margin-bottom:16px;border-radius:14px;border:2px solid transparent}
+.field.low{background:var(--warn-bg);border-color:var(--warn);padding:10px}
+.lbl{display:block;font-weight:700;margin-bottom:6px;font-size:16px}
+.input{width:100%;min-height:54px;border:2px solid var(--line);border-radius:14px;padding:12px 14px;
+  font:inherit;font-size:18px;background:#fff;color:var(--text);-webkit-appearance:none;appearance:none}
+textarea.input{min-height:80px;resize:vertical}
+select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+.input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(30,111,217,.2)}
+.field.low .input{border-color:var(--warn)}
+.field.err .input{border-color:var(--danger)}
+.warn-msg{display:none;color:var(--warn-t);font-size:14px;font-weight:700;margin-top:8px}
+.field.low .warn-msg{display:block}
+.err-msg{display:none;color:var(--danger);font-size:14px;font-weight:600;margin-top:6px}
+.field.err .err-msg{display:block}
+.sub-hint{font-size:14px;color:var(--muted);margin-top:6px}
+.amount-wrap{position:relative}
+.amount-wrap .input{font-size:24px;font-weight:700;padding-right:64px}
+.amount-wrap span{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{position:relative;display:block}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:66px;border:2px solid var(--line);
+  border-radius:14px;background:#fff;font-size:14px;font-weight:600;text-align:center;padding:6px;line-height:1.2;cursor:pointer}
+.seg .chip span{min-height:54px;font-size:16px}
+.chip span b{font-size:24px;font-weight:400;line-height:1.2}
+.chip input:checked+span{border-color:var(--blue);background:var(--blue-l);color:var(--blue-d)}
+.chip input:focus-visible+span{box-shadow:0 0 0 3px rgba(30,111,217,.3)}
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);
+  padding:12px max(16px,calc((100% - 560px)/2 + 16px)) calc(12px + env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:1fr 2fr;gap:10px;box-shadow:0 -4px 12px rgba(15,42,74,.06)}
+
+/* month nav */
+.monthnav{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:8px;padding:10px}
+.monthnav>button{height:56px;border-radius:14px;border:0;background:var(--blue-l);color:var(--blue-d);font-size:28px;font-weight:700;cursor:pointer;line-height:1}
+.monthnav .m{text-align:center;font-weight:800;font-size:19px}
+
+/* list */
+.day-h{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;font-weight:700;margin:18px 4px 8px}
+.item{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:0;border-radius:16px;padding:12px 14px;margin-bottom:8px;
+  text-align:left;font:inherit;color:inherit;min-height:70px;box-shadow:0 1px 3px rgba(15,42,74,.08);cursor:pointer}
+.item:active{background:var(--blue-l)}
+.cat-ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:23px;flex:none}
+.item .mid{flex:1;min-width:0}
+.item .name,.item .sub{display:block}
+.item .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .amt{font-weight:800;white-space:nowrap;font-size:17px}
+.empty{text-align:center;color:var(--muted);padding:32px 16px}
+.empty .btn{margin-top:16px}
+
+/* summary chart */
+.donut{display:block;width:min(240px,70vw);height:auto;margin:6px auto 18px}
+.donut .d-l{font-size:12px;fill:var(--muted);font-weight:600}
+.donut .d-v{fill:var(--text);font-weight:800}
+.bar-row{margin-bottom:14px}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px;margin-bottom:6px}
+.bar-top .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.bar-top .vl{white-space:nowrap}
+.bar-top .vl small{color:var(--muted);font-size:14px;margin-left:4px}
+.bar{height:14px;border-radius:7px;background:#EAF1FB;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;min-width:0;transition:width .4s}
+.bar-row.zero{opacity:.45}
+
+/* settings */
+.keyrow{display:grid;grid-template-columns:1fr 56px;gap:8px}
+.keyrow .btn{padding:0;min-height:54px}
+.keyrow .input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
+
+/* overlay / modal / toast */
+#overlay,#modal{position:fixed;inset:0;z-index:50}
+#overlay{background:rgba(11,79,168,.6);display:grid;place-items:center;padding:24px}
+#overlay[hidden],#modal[hidden]{display:none}
+.ov-box{background:#fff;border-radius:20px;padding:28px 24px 20px;width:min(340px,100%);text-align:center}
+.ov-box #ovText{font-weight:700;font-size:18px;margin:16px 0 18px}
+.spinner{width:56px;height:56px;margin:0 auto;border-radius:50%;border:6px solid var(--blue-l);border-top-color:var(--blue);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#modal{background:rgba(15,42,74,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:22px 16px calc(16px + env(safe-area-inset-bottom));
+  animation:up .2s ease-out;max-height:90vh;overflow:auto}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.sheet p{margin:0 0 18px;color:var(--muted);white-space:pre-line}
+@keyframes up{from{transform:translateY(40px);opacity:.5}}
+#toast{position:fixed;left:50%;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px);transform:translateX(-50%) translateY(20px);
+  background:#0F2A4A;color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;opacity:0;pointer-events:none;
+  transition:.25s;z-index:60;width:max-content;max-width:calc(100% - 32px);text-align:center}
+body.no-tabs #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header class="topbar"><h1 id="title">บันทึกรายจ่าย</h1></header>
+<main id="app"></main>
+
+<nav class="tabbar" aria-label="เมนูหลัก">
+  <a href="#scan" data-r="scan"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l2-3h6l2 3h2.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>บันทึก</a>
+  <a href="#list" data-r="list"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>รายการ</a>
+  <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24"><path d="M11 3.1A9 9 0 1 0 20.9 13H11z"/><path d="M14 3.3V10h6.7A7.5 7.5 0 0 0 14 3.3z"/></svg>สรุป</a>
+  <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>ตั้งค่า</a>
+</nav>
+
+<div id="overlay" hidden>
+  <div class="ov-box" role="status" aria-live="polite">
+    <div class="spinner"></div>
+    <div id="ovText">กำลังอ่าน…</div>
+    <button class="btn btn-outline" id="ovCancel">ยกเลิก</button>
+  </div>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileGallery" accept="image/*" hidden>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+
+/* ===================== ค่าคงที่ ===================== */
+const CATS = [
+  {id:'food',      name:'อาหาร',           icon:'🍜', color:'#1E6FD9'},
+  {id:'transport', name:'เดินทาง',          icon:'🚌', color:'#22B8E8'},
+  {id:'goods',     name:'ของใช้',           icon:'🛒', color:'#14A38B'},
+  {id:'bills',     name:'บิลและค่าบริการ',   icon:'🧾', color:'#6E59D9'},
+  {id:'health',    name:'สุขภาพ',           icon:'💊', color:'#E0609A'},
+  {id:'other',     name:'อื่นๆ',            icon:'📦', color:'#8DA2BB'},
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+const DOC = {receipt:'ใบเสร็จ', slip:'สลิปโอนเงิน'};
+const MODELS = [
+  ['gpt-4o-mini',  'gpt-4o-mini — ถูก เร็ว (ค่าเริ่มต้น)'],
+  ['gpt-4.1-mini', 'gpt-4.1-mini — ถูก อ่านดีขึ้น'],
+  ['gpt-4o',       'gpt-4o — แม่นกว่า แพงกว่า'],
+];
+const LOW = 0.8;               // ความมั่นใจต่ำกว่านี้ = เน้นสี
+const MAX_SIDE = 1280;         // ย่อรูปด้านยาวสุด (px)
+const JPEG_Q = 0.7;
+const AI_TIMEOUT = 90000;
+const K_EXP = 'expenses.v1', K_SET = 'settings.v1';
+
+const ICON = {
+  camera:'<svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l2-3h6l2 3h2.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  image:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  pen:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>',
+  eye:'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  download:'<svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+  upload:'<svg viewBox="0 0 24 24"><path d="M12 15V4m-5 5 5-5 5 5M5 20h14"/></svg>',
+  table:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>',
+};
+
+/* ===================== ตัวช่วยทั่วไป ===================== */
+const $  = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const moneyFmt = new Intl.NumberFormat('th-TH', {style:'currency', currency:'THB'});
+const fmtMoney = n => moneyFmt.format(n || 0);
+const pad = n => String(n).padStart(2, '0');
+const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayISO = () => isoOf(new Date());
+const thisMonth = () => todayISO().slice(0, 7);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const sum = list => Math.round(list.reduce((s, x) => s + (+x.amount || 0), 0) * 100) / 100;
+const dateObj = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); };
+const thaiDate = (iso, opt) => iso ? dateObj(iso).toLocaleDateString('th-TH', opt || {day:'numeric', month:'short', year:'numeric'}) : '';
+const monthLabel = ym => { const [y,m] = ym.split('-').map(Number); return new Date(y, m-1, 1).toLocaleDateString('th-TH', {month:'long', year:'numeric'}); };
+function shiftMonth(ym, n){
+  let [y, m] = ym.split('-').map(Number);
+  m += n; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1;
+  return `${y}-${pad(m)}`;
+}
+
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function setTitle(t){ $('#title').textContent = t; document.title = t + ' · บันทึกรายจ่าย'; }
+
+/** bottom sheet ถาม-ตอบ คืนค่า value ของปุ่มที่กด (null = ปิด) */
+function modal({title, body='', buttons}){
+  return new Promise(resolve => {
+    const el = $('#modal');
+    el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <h2>${esc(title)}</h2>${body ? `<p>${esc(body)}</p>` : ''}
+      <div class="stack">${buttons.map((b,i) => `<button class="btn ${b.cls || 'btn-outline'}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    el.hidden = false;
+    el.onclick = e => {
+      const b = e.target.closest('button[data-i]');
+      if (!b && e.target !== el) return;
+      el.hidden = true; el.innerHTML = ''; el.onclick = null;
+      resolve(b ? buttons[+b.dataset.i].value : null);
+    };
+  });
+}
+
+function showOverlay(text, cancellable){
+  $('#ovText').textContent = text;
+  $('#ovCancel').hidden = !cancellable;
+  $('#overlay').hidden = false;
+}
+function hideOverlay(){ $('#overlay').hidden = true; }
+
+/* ===================== Local Storage ===================== */
+function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
+function lsSet(k, v){
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch(e){ toast('บันทึกไม่สำเร็จ: พื้นที่เก็บข้อมูลเต็มหรือถูกปิดกั้น'); return false; }
+}
+const Store = {
+  all(){ const a = lsGet(K_EXP, []); return Array.isArray(a) ? a : []; },
+  save(list){ return lsSet(K_EXP, list); },
+  get(id){ return this.all().find(x => x.id === id); },
+  upsert(e){ const l = this.all(); const i = l.findIndex(x => x.id === e.id); if (i >= 0) l[i] = e; else l.push(e); return this.save(l); },
+  remove(id){ return this.save(this.all().filter(x => x.id !== id)); },
+  byMonth(ym){
+    return this.all().filter(x => typeof x.date === 'string' && x.date.startsWith(ym))
+      .sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt||0) - (a.createdAt||0));
+  },
+};
+const Settings = {
+  get(){ return Object.assign({apiKey:'', model:'gpt-4o-mini'}, lsGet(K_SET, {})); },
+  set(p){ return lsSet(K_SET, Object.assign(this.get(), p)); },
+};
+
+/* ===================== วันที่: พ.ศ. → ค.ศ. ===================== */
+const TH_MONTHS = [
+  ['มกราคม','ม.ค.','มค'],['กุมภาพันธ์','ก.พ.','กพ'],['มีนาคม','มี.ค.','มีค'],['เมษายน','เม.ย.','เมย'],
+  ['พฤษภาคม','พ.ค.','พค'],['มิถุนายน','มิ.ย.','มิย'],['กรกฎาคม','ก.ค.','กค'],['สิงหาคม','ส.ค.','สค'],
+  ['กันยายน','ก.ย.','กย'],['ตุลาคม','ต.ค.','ตค'],['พฤศจิกายน','พ.ย.','พย'],['ธันวาคม','ธ.ค.','ธค'],
+];
+const EN_MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const thDigits = s => String(s ?? '').replace(/[๐-๙]/g, d => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
+
+/** ปี พ.ศ. (≥2400) → ค.ศ., ปี 2 หลัก ≥50 ถือเป็น พ.ศ. 25xx, <50 ถือเป็น ค.ศ. 20xx */
+function fixYear(y){
+  y = +y;
+  if (y < 100) return y >= 50 ? y + 1957 : 2000 + y;   // 67 → 2567 → 2024
+  if (y >= 2400) return y - 543;
+  return y;
+}
+function mkDate(y, m, d){
+  y = fixYear(y); m = +m; d = +d;
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2200)) return '';
+  const dt = new Date(y, m-1, d);
+  return dt.getMonth() === m-1 ? `${y}-${pad(m)}-${pad(d)}` : '';
+}
+/** แปลงข้อความวันที่ (ไทย/อังกฤษ/ตัวเลข) → 'YYYY-MM-DD' ค.ศ. หรือ '' */
+function parseDateText(s){
+  s = thDigits(s).trim();
+  if (!s) return '';
+  let m;
+  if ((m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return mkDate(m[1], m[2], m[3]);
+  if ((m = s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(?!\d)/))) return mkDate(m[3], m[2], m[1]);
+  let best = null;
+  TH_MONTHS.forEach((names, i) => names.forEach(n => {
+    const idx = s.indexOf(n);
+    if (idx >= 0 && (!best || n.length > best.n.length)) best = {i, n, idx};
+  }));
+  if (best){
+    const d = s.slice(0, best.idx).match(/(\d{1,2})\D*$/);
+    const y = s.slice(best.idx + best.n.length).match(/^\D*?(\d{4}|\d{2})(?!\d)/);
+    if (d && y) return mkDate(y[1], best.i + 1, d[1]);
+  }
+  if ((m = s.match(/(\d{1,2})\s*([A-Za-z]{3})[a-z]*\.?,?\s*(\d{4}|\d{2})(?!\d)/))){
+    const mi = EN_MONTHS.indexOf(m[2].toLowerCase()); if (mi >= 0) return mkDate(m[3], mi + 1, m[1]);
+  }
+  if ((m = s.match(/([A-Za-z]{3})[a-z]*\.?\s*(\d{1,2}),?\s*(\d{4}|\d{2})(?!\d)/))){
+    const mi = EN_MONTHS.indexOf(m[1].toLowerCase()); if (mi >= 0) return mkDate(m[3], mi + 1, m[2]);
+  }
+  return '';
+}
+function plausible(iso){
+  if (!iso || +iso.slice(0, 4) < 2000) return false;
+  const lim = new Date(); lim.setDate(lim.getDate() + 1);
+  return iso <= isoOf(lim);
+}
+/** ใช้ข้อความดิบจากเอกสารก่อน แล้วค่อยใช้ค่าที่ AI แปลงมา เลือกค่าที่สมเหตุสมผล */
+function normalizeDate(date, raw){
+  const c = [parseDateText(raw), parseDateText(date)].filter(Boolean);
+  const p = c.find(plausible);
+  return {date: p || c[0] || '', ok: !!p};
+}
+
+/* ===================== ข้อมูลรายจ่าย ===================== */
+function cleanExpense(x){
+  if (!x || typeof x !== 'object') return null;
+  const date = normalizeDate(x.date, '').date;
+  const amount = Number(String(x.amount ?? '').replace(/,/g, ''));
+  if (!date || !isFinite(amount) || String(x.amount ?? '') === '') return null;
+  const now = Date.now();
+  return {
+    id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : uid(),
+    merchant: String(x.merchant || '').slice(0, 200),
+    date, amount: Math.round(amount * 100) / 100,
+    category: CAT[x.category] ? x.category : 'other',
+    docType: x.docType === 'slip' ? 'slip' : 'receipt',
+    note: String(x.note || '').slice(0, 500),
+    createdAt: +x.createdAt || now, updatedAt: +x.updatedAt || now,
+  };
+}
+
+/* ===================== ย่อรูป ===================== */
+function loadImg(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode')); };
+    img.src = url;
+  });
+}
+async function resizeImage(file){
+  let src;
+  try { src = await createImageBitmap(file, {imageOrientation:'from-image'}); }
+  catch(e){ src = await loadImg(file); }
+  const w = src.width, h = src.height;
+  if (!w || !h) throw new Error('empty');
+  const s = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const cw = Math.round(w * s), ch = Math.round(h * s);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(src, 0, 0, cw, ch);
+  if (src.close) src.close();
+  return cv.toDataURL('image/jpeg', JPEG_Q);
+}
+
+/* ===================== OpenAI ===================== */
+const SYSTEM_PROMPT = `You extract expense data from ONE photo of a Thai document: either a store receipt / tax invoice (ใบเสร็จ, ใบกำกับภาษี) or a bank / PromptPay / e-wallet transfer slip (สลิปโอนเงิน).
+Return only JSON that matches the schema.
+- doc_type: "slip" for bank/PromptPay/e-wallet transfer confirmations; otherwise "receipt".
+- merchant: for a receipt, the store or business name; for a slip, the RECIPIENT (ผู้รับ / ไปยัง / To), never the sender. Keep the original language and spelling.
+- date_raw: the transaction date exactly as printed (e.g. "07/12/2569", "7 ธ.ค. 67", "07 Dec 2024"). Empty string if not visible.
+- date: the same date as YYYY-MM-DD, keeping the SAME era as printed (Buddhist year 2569 stays 2569; a 2-digit Thai year 67 becomes 2567; Gregorian stays Gregorian). Empty string if unknown.
+- amount: the final amount actually paid in THB (รวมทั้งสิ้น / ยอดสุทธิ / Grand Total / Total, or จำนวนเงิน on a slip), after discounts and VAT. Plain number, no commas. null if unreadable.
+- category: best guess. food = meals, drinks, restaurants, cafes, food delivery, groceries that are mostly food. transport = fuel, tolls, taxi, ride-hailing, BTS/MRT, bus, parking, train/flight. goods = household items, personal care, clothes, electronics, general shopping. bills = electricity, water, phone, internet, rent, subscriptions, insurance, service fees. health = hospital, clinic, pharmacy, dental, medicine. other = anything else or unclear.
+- confidence: a number from 0 to 1 for each field, how sure you are it is correct. Use below 0.6 when text is blurry, cut off, ambiguous, or the value is a guess. For a transfer slip to a person's name, category confidence should be low.`;
+
+const SCHEMA = {
+  name: 'thai_expense_document', strict: true,
+  schema: {
+    type:'object', additionalProperties:false,
+    required:['merchant','date_raw','date','amount','category','doc_type','confidence'],
+    properties:{
+      merchant:{type:'string'}, date_raw:{type:'string'}, date:{type:'string'},
+      amount:{type:['number','null']},
+      category:{type:'string', enum: CATS.map(c => c.id)},
+      doc_type:{type:'string', enum:['receipt','slip']},
+      confidence:{
+        type:'object', additionalProperties:false,
+        required:['merchant','date','amount','category','doc_type'],
+        properties:{merchant:{type:'number'}, date:{type:'number'}, amount:{type:'number'}, category:{type:'number'}, doc_type:{type:'number'}},
+      },
+    },
+  },
+};
+
+async function readReceipt(dataUrl, signal){
+  const {apiKey, model} = Settings.get();
+  let res;
+  try {
+    res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method:'POST', signal,
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + apiKey},
+      body: JSON.stringify({
+        model,
+        messages:[
+          {role:'system', content: SYSTEM_PROMPT},
+          {role:'user', content:[
+            {type:'text', text:'อ่านเอกสารในรูปนี้'},
+            {type:'image_url', image_url:{url: dataUrl, detail:'high'}},
+          ]},
+        ],
+        response_format:{type:'json_schema', json_schema: SCHEMA},
+      }),
+    });
+  } catch(e){
+    if (e.name === 'AbortError') throw e;
+    throw new Error('เชื่อมต่อ OpenAI ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  }
+  let body = null;
+  try { body = await res.json(); } catch(e){}
+  if (!res.ok){
+    const msg = (body && body.error && body.error.message) || '';
+    if (res.status === 401) throw new Error('API Key ไม่ถูกต้องหรือถูกยกเลิกแล้ว ตรวจสอบในหน้าตั้งค่า');
+    if (res.status === 429) throw new Error(/quota|billing|credit/i.test(msg)
+      ? 'เครดิตหรือวงเงินในบัญชี OpenAI หมด เติมเงินหรือเพิ่มวงเงินก่อน'
+      : 'ส่งคำขอถี่เกินไป รอสักครู่แล้วลองใหม่');
+    if (res.status === 404 || /model/i.test(msg)) throw new Error(`ใช้โมเดล "${model}" ไม่ได้ ลองเปลี่ยนโมเดลในหน้าตั้งค่า\n(${msg.slice(0, 140)})`);
+    throw new Error(`OpenAI ตอบกลับผิดพลาด (${res.status})\n${msg.slice(0, 160)}`);
+  }
+  const m = body && body.choices && body.choices[0] && body.choices[0].message;
+  if (m && m.refusal) throw new Error('AI ไม่ยอมอ่านรูปนี้ ลองถ่ายใหม่ให้เห็นเอกสารชัดขึ้น');
+  try { return JSON.parse(m.content); }
+  catch(e){ throw new Error('AI ตอบกลับในรูปแบบที่อ่านไม่ได้ ลองใหม่อีกครั้ง'); }
+}
+
+function draftFromAI(r, image){
+  r = r || {};
+  const c = r.confidence || {};
+  const num = v => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
+  const nd = normalizeDate(r.date, r.date_raw);
+  let amt = typeof r.amount === 'number' ? r.amount : parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, ''));
+  if (!isFinite(amt) || amt <= 0) amt = null;
+  const conf = {
+    merchant: r.merchant ? num(c.merchant) : 0,
+    date: !nd.date ? 0 : nd.ok ? num(c.date) : Math.min(num(c.date), 0.3),
+    amount: amt == null ? 0 : num(c.amount),
+    category: CAT[r.category] ? num(c.category) : 0,
+    docType: num(c.doc_type),
+  };
+  return {
+    id:null, merchant: String(r.merchant || ''), date: nd.date || todayISO(), amount: amt,
+    category: CAT[r.category] ? r.category : 'other', docType: r.doc_type === 'slip' ? 'slip' : 'receipt',
+    note:'', conf, image, dateRaw: String(r.date_raw || ''),
+  };
+}
+
+/* ===================== Flow รูป → AI ===================== */
+const state = {month: thisMonth(), draft: null, abort: null};
+
+async function handleFile(file){
+  if (!file) return;
+  if (!Settings.get().apiKey){ toast('ใส่ OpenAI API Key ก่อนนะ'); go('#settings'); return; }
+  showOverlay('กำลังย่อขนาดรูป…', false);
+  let img;
+  try { img = await resizeImage(file); }
+  catch(e){ hideOverlay(); showError('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น (JPG หรือ PNG)', null); return; }
+  runAI(img);
+}
+async function runAI(img){
+  const ctrl = new AbortController(); state.abort = ctrl;
+  let timedOut = false;
+  const t = setTimeout(() => { timedOut = true; ctrl.abort(); }, AI_TIMEOUT);
+  showOverlay('AI กำลังอ่านเอกสาร…', true);
+  try {
+    const r = await readReceipt(img, ctrl.signal);
+    clearTimeout(t); hideOverlay();
+    state.draft = draftFromAI(r, img);
+    go('#review');
+  } catch(e){
+    clearTimeout(t); hideOverlay();
+    if (e.name === 'AbortError' && !timedOut) return;      // ผู้ใช้กดยกเลิก
+    showError(timedOut ? 'AI ใช้เวลานานเกินไป ลองใหม่อีกครั้ง' : e.message, img);
+  }
+}
+async function showError(msg, img){
+  const v = await modal({title:'อ่านเอกสารไม่สำเร็จ', body: msg, buttons:[
+    img && {label:'ลองใหม่', cls:'btn-primary', value:'retry'},
+    {label:'กรอกเอง', cls:'btn-soft', value:'manual'},
+    {label:'ปิด', cls:'btn-outline', value:null},
+  ].filter(Boolean)});
+  if (v === 'retry') runAI(img);
+  else if (v === 'manual') startManual(img);
+}
+function startManual(img){
+  state.draft = {id:null, merchant:'', date: todayISO(), amount:null, category:'food', docType:'receipt', note:'', conf:null, image: img || null, dateRaw:''};
+  go('#review');
+}
+
+/* ===================== Router ===================== */
+const ROUTES = {scan: renderScan, review: renderReview, list: renderList, summary: renderSummary, settings: renderSettings};
+function route(){
+  let r = (location.hash || '#scan').slice(1);
+  if (!ROUTES[r]) r = 'scan';
+  if (r === 'review' && !state.draft) r = 'scan';
+  document.body.classList.toggle('no-tabs', r === 'review');
+  $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.r === r));
+  window.scrollTo(0, 0);
+  ROUTES[r]();
+}
+function go(h){ if (location.hash === h) route(); else location.hash = h; }
+
+/* ===================== หน้า: บันทึก ===================== */
+function renderScan(){
+  setTitle('บันทึกรายจ่าย');
+  const hasKey = !!Settings.get().apiKey;
+  const m = thisMonth();
+  app.innerHTML = `
+    ${hasKey ? '' : `<div class="card notice"><b>ยังไม่ได้ใส่ OpenAI API Key</b>
+      <p>ต้องใส่ API Key ก่อน AI จึงจะอ่านใบเสร็จให้ได้ (กรอกเองได้ตามปกติ)</p>
+      <a class="btn btn-primary" href="#settings">ไปหน้าตั้งค่า</a></div>`}
+    <div class="card hero"><div class="muted">ใช้ไปแล้วเดือนนี้ · ${esc(monthLabel(m))}</div>
+      <div class="big">${fmtMoney(sum(Store.byMonth(m)))}</div></div>
+    <div class="stack">
+      <button class="btn btn-primary btn-xl" id="bCam">${ICON.camera}ถ่ายรูปใบเสร็จ / สลิป</button>
+      <button class="btn btn-soft btn-xl" id="bGal">${ICON.image}เลือกรูปจากเครื่อง</button>
+      <button class="btn btn-outline" id="bMan">${ICON.pen}กรอกเองโดยไม่ใช้รูป</button>
+    </div>
+    <p class="hint center">รูปจะถูกย่อขนาดก่อนส่งให้ AI เพื่อประหยัดค่าใช้จ่าย และไม่ถูกเก็บไว้ในเครื่อง</p>`;
+  $('#bCam').onclick = () => $('#fileCamera').click();
+  $('#bGal').onclick = () => $('#fileGallery').click();
+  $('#bMan').onclick = () => startManual(null);
+}
+
+/* ===================== หน้า: ตรวจสอบ / แก้ไข ===================== */
+function field(name, label, control, isLow, extra=''){
+  return `<div class="field ${isLow ? 'low' : ''}" data-f="${name}">
+    <div class="lbl" id="lbl-${name}">${label}</div>${control}${extra}
+    <div class="warn-msg">⚠ AI ไม่แน่ใจช่องนี้ โปรดตรวจสอบ</div>
+    <div class="err-msg"></div></div>`;
+}
+function renderReview(){
+  const d = state.draft, editing = !!d.id;
+  setTitle(editing ? 'แก้ไขรายการ' : 'ตรวจสอบก่อนบันทึก');
+  const low = f => !!(d.conf && d.conf[f] < LOW);
+  const nLow = d.conf ? ['docType','merchant','date','amount','category'].filter(low).length : 0;
+  const dateHint = () => `${esc(thaiDate($('#f [name=date]') ? $('#f [name=date]').value : d.date, {weekday:'long', day:'numeric', month:'long', year:'numeric'}))}${d.dateRaw ? ` · บนเอกสาร: “${esc(d.dateRaw)}”` : ''}`;
+
+  app.innerHTML = `
+    ${d.conf ? (nLow
+      ? `<div class="banner warn">⚠ AI ไม่มั่นใจ ${nLow} ช่อง (กรอบสีส้ม) โปรดตรวจสอบและแก้ให้ถูกต้อง</div>`
+      : `<div class="banner ok">✓ AI อ่านได้ครบ ตรวจทานอีกครั้งก่อนบันทึก</div>`) : ''}
+    ${d.image ? `<details class="card preview" open><summary>รูปเอกสาร (แตะรูปเพื่อขยาย)</summary><img src="${d.image}" alt="รูปเอกสาร" id="pv"></details>` : ''}
+    <form id="f" class="card" novalidate autocomplete="off">
+      ${field('docType', 'ประเภทเอกสาร', `<div class="seg">${Object.entries(DOC).map(([k,v]) =>
+        `<label class="chip"><input type="radio" name="docType" value="${k}" ${d.docType === k ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>`, low('docType'))}
+      ${field('merchant', d.docType === 'slip' ? 'ผู้รับเงิน' : 'ชื่อร้าน',
+        `<input class="input" name="merchant" value="${esc(d.merchant)}" placeholder="เช่น ร้านข้าวมันไก่ / นายสมชาย">`, low('merchant'))}
+      ${field('amount', 'ยอดเงินรวม',
+        `<div class="amount-wrap"><input class="input" name="amount" inputmode="decimal" placeholder="0.00" value="${d.amount != null ? Number(d.amount).toFixed(2) : ''}"><span>บาท</span></div>`, low('amount'))}
+      ${field('date', 'วันที่',
+        `<input class="input" type="date" name="date" value="${esc(d.date)}">`, low('date'), `<div class="sub-hint" id="dateTh"></div>`)}
+      ${field('category', 'หมวด', `<div class="chips">${CATS.map(c =>
+        `<label class="chip"><input type="radio" name="category" value="${c.id}" ${d.category === c.id ? 'checked' : ''}><span><b>${c.icon}</b>${c.name}</span></label>`).join('')}</div>`, low('category'))}
+      ${field('note', 'หมายเหตุ (ไม่บังคับ)', `<textarea class="input" name="note" rows="2" placeholder="เช่น ข้าวเที่ยงกับเพื่อน">${esc(d.note)}</textarea>`, false)}
+    </form>
+    ${editing ? `<button class="btn btn-danger" id="bDel">${ICON.trash}ลบรายการนี้</button>` : ''}
+    <div class="actionbar">
+      <button class="btn btn-outline" id="bCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="bSave">${ICON.check}${editing ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
+    </div>`;
+
+  const f = $('#f');
+  $('#dateTh').innerHTML = dateHint();
+  const onEdit = e => {
+    const fl = e.target.closest('.field'); if (fl) fl.classList.remove('low', 'err');
+    if (e.target.name === 'docType') $('#lbl-merchant').textContent = e.target.value === 'slip' ? 'ผู้รับเงิน' : 'ชื่อร้าน';
+    if (e.target.name === 'date') $('#dateTh').innerHTML = dateHint();
+  };
+  f.addEventListener('input', onEdit);
+  f.addEventListener('change', onEdit);
+  f.addEventListener('submit', e => { e.preventDefault(); saveDraft(); });
+  const pv = $('#pv'); if (pv) pv.onclick = () => pv.classList.toggle('full');
+  $('#bSave').onclick = saveDraft;
+  $('#bCancel').onclick = async () => {
+    if (!editing){
+      const v = await modal({title:'ยกเลิกรายการนี้?', body:'ข้อมูลที่อ่านได้จะไม่ถูกบันทึก', buttons:[
+        {label:'ยกเลิกรายการ', cls:'btn-danger', value:true}, {label:'กลับไปแก้ไขต่อ', cls:'btn-outline', value:false}]});
+      if (!v) return;
+    }
+    state.draft = null; go(editing ? '#list' : '#scan');
+  };
+  if (editing) $('#bDel').onclick = async () => {
+    const v = await modal({title:'ลบรายการนี้?', body:`${d.merchant || 'ไม่ระบุ'} · ${fmtMoney(d.amount)}\nลบแล้วกู้คืนไม่ได้`, buttons:[
+      {label:'ลบรายการ', cls:'btn-danger', value:true}, {label:'ไม่ลบ', cls:'btn-outline', value:false}]});
+    if (!v) return;
+    if (Store.remove(d.id)){ state.draft = null; toast('ลบรายการแล้ว'); go('#list'); }
+  };
+}
+function saveDraft(){
+  const d = state.draft, f = $('#f'), fd = new FormData(f);
+  const amount = parseFloat(thDigits(fd.get('amount') || '').replace(/[,\s฿บาท]/g, ''));
+  const date = String(fd.get('date') || '');
+  const errs = [];
+  const fail = (name, msg) => { const fl = $(`.field[data-f="${name}"]`, f); fl.classList.add('err'); $('.err-msg', fl).textContent = msg; errs.push(fl); };
+  $$('.field.err', f).forEach(x => x.classList.remove('err'));
+  if (!(amount > 0)) fail('amount', 'กรุณาใส่ยอดเงินที่มากกว่า 0');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !mkDate(date.slice(0,4), date.slice(5,7), date.slice(8,10))) fail('date', 'กรุณาเลือกวันที่');
+  if (errs.length){ errs[0].scrollIntoView({behavior:'smooth', block:'center'}); toast('กรอกข้อมูลให้ครบก่อนบันทึก'); return; }
+  const now = Date.now(), old = d.id ? Store.get(d.id) : null;
+  const e = {
+    id: d.id || uid(),
+    merchant: String(fd.get('merchant') || '').trim() || 'ไม่ระบุ',
+    date, amount: Math.round(amount * 100) / 100,
+    category: CAT[fd.get('category')] ? fd.get('category') : 'other',
+    docType: fd.get('docType') === 'slip' ? 'slip' : 'receipt',
+    note: String(fd.get('note') || '').trim(),
+    createdAt: (old && old.createdAt) || now, updatedAt: now,
+  };
+  if (!Store.upsert(e)) return;
+  state.draft = null; state.month = date.slice(0, 7);
+  toast(old ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกแล้ว ✓');
+  go('#list');
+}
+
+/* ===================== ตัวเลือกเดือน ===================== */
+function monthNav(){
+  const cur = state.month === thisMonth();
+  return `<div class="card monthnav">
+    <button data-mv="-1" aria-label="เดือนก่อนหน้า">‹</button>
+    <div class="m">${esc(monthLabel(state.month))}${cur ? '' : '<button class="link" data-mv="0">กลับไปเดือนนี้</button>'}</div>
+    <button data-mv="1" aria-label="เดือนถัดไป">›</button></div>`;
+}
+function bindMonthNav(rerender){
+  $$('[data-mv]').forEach(b => b.onclick = () => {
+    const v = +b.dataset.mv;
+    state.month = v === 0 ? thisMonth() : shiftMonth(state.month, v);
+    rerender();
+  });
+}
+function totalCard(items, extra=''){
+  return `<div class="card hero"><div class="total">
+    <div><div class="muted">รวมทั้งเดือน</div><div class="big">${fmtMoney(sum(items))}</div>${extra}</div>
+    <div class="count">${items.length} รายการ</div></div></div>`;
+}
+const emptyMonth = () => `<div class="card empty">ยังไม่มีรายจ่ายในเดือนนี้<a class="btn btn-primary" href="#scan">${ICON.camera}เพิ่มรายจ่าย</a></div>`;
+
+/* ===================== หน้า: รายการ ===================== */
+function renderList(){
+  setTitle('รายการรายจ่าย');
+  const items = Store.byMonth(state.month);
+  const groups = [];
+  items.forEach(e => { const g = groups[groups.length - 1]; if (g && g.date === e.date) g.items.push(e); else groups.push({date: e.date, items: [e]}); });
+  app.innerHTML = monthNav() + totalCard(items) + (items.length ? groups.map(g => `
+    <div class="day-h"><span>${esc(thaiDate(g.date, {weekday:'short', day:'numeric', month:'short', year:'numeric'}))}</span><span>${fmtMoney(sum(g.items))}</span></div>
+    ${g.items.map(e => { const c = CAT[e.category] || CAT.other; return `
+      <button class="item" data-id="${esc(e.id)}">
+        <span class="cat-ic" style="background:${c.color}22">${c.icon}</span>
+        <span class="mid"><span class="name">${esc(e.merchant || 'ไม่ระบุ')}</span>
+          <span class="sub">${c.name} · ${DOC[e.docType] || ''}${e.note ? ' · ' + esc(e.note) : ''}</span></span>
+        <span class="amt">${fmtMoney(e.amount)}</span>
+      </button>`; }).join('')}`).join('') : emptyMonth());
+  bindMonthNav(renderList);
+  $$('.item').forEach(b => b.onclick = () => {
+    const e = Store.get(b.dataset.id);
+    if (e){ state.draft = Object.assign({}, e, {conf:null, image:null, dateRaw:''}); go('#review'); }
+  });
+}
+
+/* ===================== หน้า: สรุป ===================== */
+function donutSVG(rows, total){
+  const r = 60, C = 2 * Math.PI * r, parts = rows.filter(x => x.v > 0);
+  const gap = parts.length > 1 ? 1.5 : 0;
+  let off = 0;
+  const segs = parts.map(x => {
+    const len = x.v / total * C;
+    const s = `<circle r="${r}" cx="80" cy="80" fill="none" stroke="${x.color}" stroke-width="26"
+      stroke-dasharray="${Math.max(len - gap, 0.01)} ${C}" stroke-dashoffset="${-off}"><title>${x.name} ${fmtMoney(x.v)}</title></circle>`;
+    off += len; return s;
+  }).join('');
+  const txt = '฿' + Math.round(total).toLocaleString('th-TH');
+  const fs = txt.length > 10 ? 14 : txt.length > 8 ? 16 : 19;
+  return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="กราฟโดนัทแยกตามหมวด">
+    <g transform="rotate(-90 80 80)"><circle r="${r}" cx="80" cy="80" fill="none" stroke="#EAF1FB" stroke-width="26"/>${segs}</g>
+    <text x="80" y="72" text-anchor="middle" class="d-l">รวมทั้งเดือน</text>
+    <text x="80" y="96" text-anchor="middle" class="d-v" style="font-size:${fs}px">${txt}</text></svg>`;
+}
+function barsHTML(rows, total){
+  const max = Math.max(...rows.map(x => x.v), 1);
+  return rows.map(x => {
+    const pct = total ? x.v / total * 100 : 0;
+    return `<div class="bar-row ${x.v ? '' : 'zero'}">
+      <div class="bar-top"><span class="nm"><span class="dot" style="background:${x.color}"></span>${x.icon} ${x.name}</span>
+        <span class="vl"><b>${fmtMoney(x.v)}</b><small>${pct.toFixed(pct && pct < 10 ? 1 : 0)}%</small></span></div>
+      <div class="bar"><i style="width:${x.v / max * 100}%;background:${x.color}"></i></div></div>`;
+  }).join('');
+}
+function renderSummary(){
+  setTitle('สรุปรายเดือน');
+  const items = Store.byMonth(state.month), total = sum(items);
+  const prev = sum(Store.byMonth(shiftMonth(state.month, -1)));
+  let cmp = '';
+  if (items.length && prev > 0){
+    const diff = (total - prev) / prev * 100;
+    cmp = `<div class="compare">${diff >= 0 ? '▲ มากกว่า' : '▼ น้อยกว่า'}เดือนก่อน ${Math.abs(diff).toFixed(0)}% (${fmtMoney(prev)})</div>`;
+  }
+  const rows = CATS.map(c => ({...c, v: sum(items.filter(i => (CAT[i.category] ? i.category : 'other') === c.id))})).sort((a, b) => b.v - a.v);
+  app.innerHTML = monthNav() + totalCard(items, cmp) + (items.length
+    ? `<div class="card"><h2 class="h">แยกตามหมวด</h2>${donutSVG(rows, total)}${barsHTML(rows, total)}</div>`
+    : emptyMonth());
+  bindMonthNav(renderSummary);
+}
+
+/* ===================== หน้า: ตั้งค่า ===================== */
+function download(name, text, type){
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function toCSV(list){
+  const q = (v, text) => {
+    v = String(v ?? '');
+    if (text && /^[=+\-@\t\r]/.test(v)) v = "'" + v;           // กัน CSV injection ใน Excel
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
+  const rows = [['วันที่','ร้าน/ผู้รับเงิน','ยอดเงิน (บาท)','หมวด','ประเภทเอกสาร','หมายเหตุ'].map(x => q(x))];
+  list.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => rows.push([
+    q(e.date), q(e.merchant, true), q(Number(e.amount).toFixed(2)), q((CAT[e.category] || CAT.other).name), q(DOC[e.docType] || ''), q(e.note, true)]));
+  return '﻿' + rows.map(r => r.join(',')).join('\r\n');
+}
+function renderSettings(){
+  setTitle('ตั้งค่า');
+  const s = Settings.get(), n = Store.all().length;
+  const custom = !MODELS.some(m => m[0] === s.model);
+  app.innerHTML = `
+    <div class="card"><h2 class="h">OpenAI API Key</h2>
+      <div class="keyrow"><input class="input" id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-..." value="${esc(s.apiKey)}">
+        <button class="btn btn-soft" id="bEye" aria-label="แสดงหรือซ่อน Key">${ICON.eye}</button></div>
+      <div class="row2"><button class="btn btn-primary" id="bSaveKey">บันทึก Key</button><button class="btn btn-outline" id="bTest">ทดสอบ Key</button></div>
+      ${s.apiKey ? `<button class="btn btn-danger" id="bDelKey" style="margin-top:10px">${ICON.trash}ลบ Key ออกจากเครื่องนี้</button>` : ''}
+      <p class="hint">Key เก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น และถูกส่งตรงไปที่ api.openai.com ตอนอ่านเอกสาร · แนะนำให้ตั้งวงเงินใช้จ่าย (usage limit) ในบัญชี OpenAI และอย่าใช้แอปนี้บนเครื่องที่คนอื่นใช้ร่วม</p>
+    </div>
+    <div class="card"><h2 class="h">โมเดล AI ที่ใช้อ่านเอกสาร</h2>
+      <select class="input" id="model">${MODELS.map(([v, l]) => `<option value="${v}" ${s.model === v ? 'selected' : ''}>${l}</option>`).join('')}
+        <option value="__custom" ${custom ? 'selected' : ''}>ระบุชื่อโมเดลเอง…</option></select>
+      <input class="input" id="modelCustom" placeholder="ชื่อโมเดล เช่น gpt-4.1" value="${custom ? esc(s.model) : ''}" style="margin-top:10px" ${custom ? '' : 'hidden'} autocapitalize="off" spellcheck="false">
+      <p class="hint">ถ้า AI อ่านพลาดบ่อย ลองเปลี่ยนเป็นรุ่นที่ใหญ่ขึ้น (แม่นกว่า แต่แพงกว่า) · โมเดลต้องรองรับการอ่านรูปภาพ</p>
+    </div>
+    <div class="card"><h2 class="h">สำรองข้อมูล</h2>
+      <p class="hint" style="margin:0 0 12px">มีรายจ่ายทั้งหมด ${n} รายการ · ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องจะหายไป ควรส่งออกไฟล์สำรองเป็นระยะ</p>
+      <div class="stack">
+        <button class="btn btn-soft" id="bExp" ${n ? '' : 'disabled'}>${ICON.download}ส่งออกไฟล์สำรอง (JSON)</button>
+        <button class="btn btn-soft" id="bImp">${ICON.upload}นำเข้าไฟล์สำรอง (JSON)</button>
+        <button class="btn btn-soft" id="bCsv" ${n ? '' : 'disabled'}>${ICON.table}ส่งออกเป็น CSV (เปิดใน Excel)</button>
+      </div></div>
+    <div class="card"><h2 class="h">ล้างข้อมูล</h2>
+      <button class="btn btn-danger" id="bWipe" ${n ? '' : 'disabled'}>${ICON.trash}ลบรายจ่ายทั้งหมด</button></div>`;
+
+  const key = $('#key');
+  $('#bEye').onclick = () => { key.type = key.type === 'password' ? 'text' : 'password'; };
+  $('#bSaveKey').onclick = () => {
+    const v = key.value.trim();
+    if (!v){ toast('กรุณาวาง API Key ก่อน'); return; }
+    if (Settings.set({apiKey: v})){ toast('บันทึก Key แล้ว'); renderSettings(); }
+  };
+  $('#bTest').onclick = async () => {
+    const v = key.value.trim();
+    if (!v){ toast('กรุณาวาง API Key ก่อน'); return; }
+    showOverlay('กำลังทดสอบ Key…', false);
+    try {
+      const r = await fetch('https://api.openai.com/v1/models', {headers:{'Authorization':'Bearer ' + v}});
+      hideOverlay();
+      toast(r.ok ? 'Key ใช้งานได้ ✓' : r.status === 401 ? 'Key ไม่ถูกต้อง' : `ทดสอบไม่ผ่าน (รหัส ${r.status})`);
+    } catch(e){ hideOverlay(); toast('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต'); }
+  };
+  if (s.apiKey) $('#bDelKey').onclick = async () => {
+    const v = await modal({title:'ลบ API Key?', body:'ต้องใส่ Key ใหม่ก่อนจะใช้ AI อ่านเอกสารได้อีก', buttons:[
+      {label:'ลบ Key', cls:'btn-danger', value:true}, {label:'ยกเลิก', value:false}]});
+    if (v && Settings.set({apiKey:''})){ toast('ลบ Key แล้ว'); renderSettings(); }
+  };
+  const sel = $('#model'), mc = $('#modelCustom');
+  sel.onchange = () => {
+    if (sel.value === '__custom'){ mc.hidden = false; mc.focus(); return; }
+    mc.hidden = true; Settings.set({model: sel.value}); toast('เปลี่ยนโมเดลแล้ว');
+  };
+  mc.onchange = () => { const v = mc.value.trim(); if (v){ Settings.set({model: v}); toast('เปลี่ยนโมเดลเป็น ' + v); } };
+
+  $('#bExp').onclick = () => download(`expenses-backup-${todayISO()}.json`,
+    JSON.stringify({app:'thai-expense-tracker', version:1, exportedAt:new Date().toISOString(), expenses:Store.all()}, null, 2), 'application/json');
+  $('#bCsv').onclick = () => download(`expenses-${todayISO()}.csv`, toCSV(Store.all()), 'text/csv;charset=utf-8');
+  $('#bImp').onclick = () => $('#fileImport').click();
+  $('#bWipe').onclick = async () => {
+    const n = Store.all().length;
+    const v1 = await modal({title:'ลบรายจ่ายทั้งหมด?', body:`จะลบ ${n} รายการ ควรส่งออกไฟล์สำรองก่อน`, buttons:[
+      {label:'ลบทั้งหมด', cls:'btn-danger', value:true}, {label:'ยกเลิก', value:false}]});
+    if (!v1) return;
+    const v2 = await modal({title:'ยืนยันอีกครั้ง', body:`ลบ ${n} รายการถาวร กู้คืนไม่ได้ (ยกเว้นมีไฟล์สำรอง)`, buttons:[
+      {label:'ยืนยัน ลบถาวร', cls:'btn-danger', value:true}, {label:'ไม่ลบ', value:false}]});
+    if (v2 && Store.save([])){ toast('ลบข้อมูลทั้งหมดแล้ว'); renderSettings(); }
+  };
+}
+
+async function importFile(file){
+  let data;
+  try { data = JSON.parse(await file.text()); }
+  catch(e){ toast('ไฟล์นี้ไม่ใช่ JSON ที่ถูกต้อง'); return; }
+  const arr = Array.isArray(data) ? data : data && data.expenses;
+  if (!Array.isArray(arr)){ toast('ไม่พบข้อมูลรายจ่ายในไฟล์นี้'); return; }
+  const clean = arr.map(cleanExpense).filter(Boolean), skipped = arr.length - clean.length;
+  if (!clean.length){ toast('ไม่มีรายการที่นำเข้าได้'); return; }
+  const v = await modal({title:'นำเข้าข้อมูล', body:`พบ ${clean.length} รายการ${skipped ? ` (ข้าม ${skipped} รายการที่ข้อมูลไม่ครบ)` : ''}\nต้องการรวมกับข้อมูลเดิม หรือแทนที่ทั้งหมด?`, buttons:[
+    {label:'รวมกับข้อมูลเดิม', cls:'btn-primary', value:'merge'},
+    {label:'แทนที่ข้อมูลเดิมทั้งหมด', cls:'btn-danger', value:'replace'},
+    {label:'ยกเลิก', value:null}]});
+  if (!v) return;
+  let list = clean;
+  if (v === 'merge'){ const map = new Map(Store.all().map(e => [e.id, e])); clean.forEach(e => map.set(e.id, e)); list = [...map.values()]; }
+  if (Store.save(list)){ toast(`นำเข้า ${clean.length} รายการแล้ว`); route(); }
+}
+
+/* ===================== เริ่มต้น ===================== */
+['fileCamera', 'fileGallery'].forEach(id => $('#' + id).addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f);
+}));
+$('#fileImport').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
+$('#ovCancel').onclick = () => { if (state.abort) state.abort.abort(); hideOverlay(); toast('ยกเลิกแล้ว'); };
+window.addEventListener('hashchange', route);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+route();
+
+// สำหรับทดสอบผ่าน console
+window.App = {normalizeDate, parseDateText, mockAI: r => { state.draft = draftFromAI(r, null); go('#review'); }};
+</script>
+</body>
+</html>
