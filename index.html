@@ -214,6 +214,7 @@ body.no-tabs #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 'use strict';
 
 /* ===================== ค่าคงที่ ===================== */
+const APP_VERSION = '3 · เพิ่มหมวดเองได้';
 const DEFAULT_CATS = [
   {id:'food',      name:'อาหาร',           icon:'🍜', color:'#1E6FD9'},
   {id:'transport', name:'เดินทาง',          icon:'🚌', color:'#22B8E8'},
@@ -900,7 +901,8 @@ function renderSettings(){
         <button class="btn btn-soft" id="bCsv" ${n ? '' : 'disabled'}>${ICON.table}ส่งออกเป็น CSV (เปิดใน Excel)</button>
       </div></div>
     <div class="card"><h2 class="h">ล้างข้อมูล</h2>
-      <button class="btn btn-danger" id="bWipe" ${n ? '' : 'disabled'}>${ICON.trash}ลบรายจ่ายทั้งหมด</button></div>`;
+      <button class="btn btn-danger" id="bWipe" ${n ? '' : 'disabled'}>${ICON.trash}ลบรายจ่ายทั้งหมด</button></div>
+    <p class="hint center">เวอร์ชันแอป ${APP_VERSION}</p>`;
 
   const key = $('#key');
   $('#bEye').onclick = () => { key.type = key.type === 'password' ? 'text' : 'password'; };
