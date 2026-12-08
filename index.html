@@ -160,6 +160,8 @@ select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted)
 .cr-name{flex:1;min-width:0;font-weight:600}
 .cr-name small{display:block;font-weight:400;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cr-edit{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}
+.add-chip{border:0;background:none;padding:0;font:inherit;width:100%}
+.add-chip span{border-style:dashed;border-color:var(--blue);color:var(--blue);background:#F7FAFF}
 .emoji-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .emo{height:48px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:24px;cursor:pointer;padding:0;line-height:1}
 .emo.on{border-color:var(--blue);background:var(--blue-l)}
@@ -214,7 +216,7 @@ body.no-tabs #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 'use strict';
 
 /* ===================== ค่าคงที่ ===================== */
-const APP_VERSION = '3 · เพิ่มหมวดเองได้';
+const APP_VERSION = '4 · เพิ่มหมวดจากหน้าบันทึกได้';
 const DEFAULT_CATS = [
   {id:'food',      name:'อาหาร',           icon:'🍜', color:'#1E6FD9'},
   {id:'transport', name:'เดินทาง',          icon:'🚌', color:'#22B8E8'},
@@ -691,7 +693,8 @@ function renderReview(){
       ${field('date', 'วันที่',
         `<input class="input" type="date" name="date" value="${esc(d.date)}">`, low('date'), `<div class="sub-hint" id="dateTh"></div>`)}
       ${field('category', 'หมวด', `<div class="chips">${CATS.map(c =>
-        `<label class="chip"><input type="radio" name="category" value="${c.id}" ${d.category === c.id ? 'checked' : ''}><span><b>${c.icon}</b>${c.name}</span></label>`).join('')}</div>`, low('category'))}
+        `<label class="chip"><input type="radio" name="category" value="${esc(c.id)}" ${d.category === c.id ? 'checked' : ''}><span><b>${esc(c.icon)}</b>${esc(c.name)}</span></label>`).join('')}${CATS.length < MAX_CATS
+        ? `<button type="button" class="chip add-chip" id="bAddCatInline"><span><b>＋</b>เพิ่มหมวด</span></button>` : ''}</div>`, low('category'))}
       ${field('note', 'หมายเหตุ (ไม่บังคับ)', `<textarea class="input" name="note" rows="2" placeholder="เช่น ข้าวเที่ยงกับเพื่อน">${esc(d.note)}</textarea>`, false)}
     </form>
     ${editing ? `<button class="btn btn-danger" id="bDel">${ICON.trash}ลบรายการนี้</button>` : ''}
@@ -711,6 +714,15 @@ function renderReview(){
   f.addEventListener('change', onEdit);
   f.addEventListener('submit', e => { e.preventDefault(); saveDraft(); });
   const pv = $('#pv'); if (pv) pv.onclick = () => pv.classList.toggle('full');
+  const addInline = $('#bAddCatInline');
+  if (addInline) addInline.onclick = () => {
+    syncDraftFromForm();                                   // เก็บค่าที่กรอกไว้ก่อนเปิดหน้าเพิ่มหมวด
+    editCategory(null, id => {
+      state.draft.category = id; state.draft.conf && (state.draft.conf.category = 1);
+      renderReview();
+      const fl = $('.field[data-f="category"]'); if (fl) fl.scrollIntoView({block:'center'});
+    });
+  };
   $('#bSave').onclick = saveDraft;
   $('#bCancel').onclick = async () => {
     if (!editing){
@@ -726,6 +738,20 @@ function renderReview(){
     if (!v) return;
     if (Store.remove(d.id)){ state.draft = null; toast('ลบรายการแล้ว'); go('#list'); }
   };
+}
+/** คัดลอกค่าที่ผู้ใช้กรอกในฟอร์มกลับไปที่ draft (ใช้ก่อนวาดหน้าใหม่) */
+function syncDraftFromForm(){
+  const f = $('#f'), d = state.draft; if (!f || !d) return;
+  const fd = new FormData(f);
+  const a = parseFloat(thDigits(fd.get('amount') || '').replace(/[,\s฿บาท]/g, ''));
+  d.merchant = String(fd.get('merchant') || '');
+  d.amount = isFinite(a) ? a : null;
+  d.date = String(fd.get('date') || d.date);
+  d.docType = fd.get('docType') || d.docType;
+  d.category = fd.get('category') || d.category;
+  d.note = String(fd.get('note') || '');
+  // ช่องที่ผู้ใช้แก้แล้ว (สีส้มหายไป) ไม่ต้องเน้นสีซ้ำ
+  if (d.conf) $$('.field', f).forEach(fl => { if (!fl.classList.contains('low') && fl.dataset.f in d.conf) d.conf[fl.dataset.f] = 1; });
 }
 function saveDraft(){
   const d = state.draft, f = $('#f'), fd = new FormData(f);
@@ -965,7 +991,7 @@ function renderSettings(){
 }
 
 /** แผ่นเพิ่ม/แก้ไขหมวด (c = null คือเพิ่มใหม่) */
-function editCategory(c){
+function editCategory(c, onSaved){
   const isNew = !c, isOther = !!c && c.id === OTHER;
   let icon = c ? c.icon : (CAT_EMOJIS.find(e => !CATS.some(x => x.icon === e)) || '📌');
   const emojis = CAT_EMOJIS.includes(icon) ? CAT_EMOJIS : [icon].concat(CAT_EMOJIS);
@@ -996,14 +1022,18 @@ function editCategory(c){
     if (!name) return fail('กรุณาตั้งชื่อหมวด');
     if (CATS.some(x => x.name === name && (!c || x.id !== c.id))) return fail('มีหมวดชื่อนี้แล้ว');
     let list;
+    const newId = isNew ? 'c_' + uid() : c.id;
     if (isNew){
       const used = CATS.map(x => x.color);
       const color = CAT_COLORS.find(x => !used.includes(x)) || CAT_COLORS[CATS.length % CAT_COLORS.length];
-      list = CATS.concat([{id: 'c_' + uid(), name, icon, color, desc}]);
+      list = CATS.concat([{id: newId, name, icon, color, desc}]);
     } else {
       list = CATS.map(x => x.id === c.id ? {...x, name, icon, desc} : x);
     }
-    if (saveCats(list)){ close(); toast(isNew ? `เพิ่มหมวด "${name}" แล้ว` : 'บันทึกหมวดแล้ว'); renderSettings(); }
+    if (saveCats(list)){
+      close(); toast(isNew ? `เพิ่มหมวด "${name}" แล้ว` : 'บันทึกหมวดแล้ว');
+      if (onSaved) onSaved(newId); else renderSettings();
+    }
   };
   if ($('#cDel')) $('#cDel').onclick = async () => {
     close();
