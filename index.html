@@ -151,6 +151,19 @@ select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted)
 .keyrow .btn{padding:0;min-height:54px}
 .keyrow .input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
 
+/* categories editor */
+.cat-list{margin-bottom:12px}
+.cat-row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;background:none;border:0;border-bottom:1px solid var(--line);
+  font:inherit;color:inherit;text-align:left;padding:8px 2px;cursor:pointer}
+.cat-row:last-child{border-bottom:0}
+.cat-row:active{background:var(--blue-l)}
+.cr-name{flex:1;min-width:0;font-weight:600}
+.cr-name small{display:block;font-weight:400;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-edit{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}
+.emoji-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.emo{height:48px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:24px;cursor:pointer;padding:0;line-height:1}
+.emo.on{border-color:var(--blue);background:var(--blue-l)}
+
 /* overlay / modal / toast */
 #overlay,#modal{position:fixed;inset:0;z-index:50}
 #overlay{background:rgba(11,79,168,.6);display:grid;place-items:center;padding:24px}
@@ -201,7 +214,7 @@ body.no-tabs #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 'use strict';
 
 /* ===================== ค่าคงที่ ===================== */
-const CATS = [
+const DEFAULT_CATS = [
   {id:'food',      name:'อาหาร',           icon:'🍜', color:'#1E6FD9'},
   {id:'transport', name:'เดินทาง',          icon:'🚌', color:'#22B8E8'},
   {id:'goods',     name:'ของใช้',           icon:'🛒', color:'#14A38B'},
@@ -209,7 +222,43 @@ const CATS = [
   {id:'health',    name:'สุขภาพ',           icon:'💊', color:'#E0609A'},
   {id:'other',     name:'อื่นๆ',            icon:'📦', color:'#8DA2BB'},
 ];
-const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+const OTHER = 'other';
+// คำอธิบายภาษาอังกฤษของหมวดตั้งต้น ส่งให้ AI ช่วยตัดสินใจ
+const HINTS = {
+  food:'meals, drinks, restaurants, cafes, food delivery, groceries that are mostly food',
+  transport:'fuel, tolls, taxi, ride-hailing, BTS/MRT, bus, parking, train/flight',
+  goods:'household items, personal care, clothes, electronics, general shopping',
+  bills:'electricity, water, phone, internet, rent, subscriptions, insurance, service fees',
+  health:'hospital, clinic, pharmacy, dental, medicine',
+  other:'anything else or unclear',
+};
+const CAT_COLORS = ['#F59E0B','#EF4444','#10B981','#8B5CF6','#0EA5E9','#F97316','#84CC16','#EC4899','#64748B','#A855F7','#06B6D4','#D97706'];
+const CAT_EMOJIS = ['🍜','☕','🍺','🍰','🚌','🚗','⛽','✈️','🛒','👕','💄','🏠','🧾','📱','💡','💊','🏥','💪','🎓','📚','🎮','🎬','🎁','🐶','👶','💼','🔧','💰','🙏','❤️','📌','📦'];
+const MAX_CATS = 20;
+let CATS = [], CAT = {};
+function setCats(list){ CATS = list; CAT = Object.fromEntries(list.map(c => [c.id, c])); }
+function cleanCat(c){
+  if (!c || typeof c !== 'object' || !c.id || !String(c.name || '').trim()) return null;
+  return {
+    id: String(c.id).slice(0, 40), name: String(c.name).trim().slice(0, 30),
+    icon: String(c.icon || '📦').slice(0, 8),
+    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#8DA2BB',
+    desc: String(c.desc || '').slice(0, 120),
+  };
+}
+function loadCats(){
+  const saved = lsGet(K_CAT, null);
+  let list = Array.isArray(saved) ? saved.map(cleanCat).filter(Boolean) : [];
+  if (!list.length) list = DEFAULT_CATS.map(c => ({...c, desc:''}));
+  if (!list.some(c => c.id === OTHER)) list.push({...DEFAULT_CATS.find(c => c.id === OTHER), desc:''});
+  setCats(list);
+}
+function saveCats(list){
+  const other = list.filter(c => c.id === OTHER), rest = list.filter(c => c.id !== OTHER);
+  list = rest.concat(other);                                  // "อื่นๆ" อยู่ท้ายสุดเสมอ
+  if (!lsSet(K_CAT, list)) return false;
+  setCats(list); return true;
+}
 const DOC = {receipt:'ใบเสร็จ', slip:'สลิปโอนเงิน'};
 // รายชื่อแนะนำ (ธ.ค. 2569) — ราคาต่อ 1 ล้าน token (input / output)
 const DEFAULT_MODEL = 'gpt-6-luna';
@@ -233,7 +282,7 @@ const LOW = 0.8;               // ความมั่นใจต่ำกว�
 const MAX_SIDE = 1280;         // ย่อรูปด้านยาวสุด (px)
 const JPEG_Q = 0.7;
 const AI_TIMEOUT = 120000;
-const K_EXP = 'expenses.v1', K_SET = 'settings.v1';
+const K_EXP = 'expenses.v1', K_SET = 'settings.v1', K_CAT = 'categories.v1';
 
 const ICON = {
   camera:'<svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l2-3h6l2 3h2.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -382,8 +431,9 @@ function normalizeDate(date, raw){
 }
 
 /* ===================== ข้อมูลรายจ่าย ===================== */
-function cleanExpense(x){
+function cleanExpense(x, known){
   if (!x || typeof x !== 'object') return null;
+  known = known || CAT;
   const date = normalizeDate(x.date, '').date;
   const amount = Number(String(x.amount ?? '').replace(/,/g, ''));
   if (!date || !isFinite(amount) || String(x.amount ?? '') === '') return null;
@@ -392,7 +442,7 @@ function cleanExpense(x){
     id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : uid(),
     merchant: String(x.merchant || '').slice(0, 200),
     date, amount: Math.round(amount * 100) / 100,
-    category: CAT[x.category] ? x.category : 'other',
+    category: known[x.category] ? String(x.category) : OTHER,
     docType: x.docType === 'slip' ? 'slip' : 'receipt',
     note: String(x.note || '').slice(0, 500),
     createdAt: +x.createdAt || now, updatedAt: +x.updatedAt || now,
@@ -425,17 +475,22 @@ async function resizeImage(file){
 }
 
 /* ===================== OpenAI ===================== */
-const SYSTEM_PROMPT = `You extract expense data from ONE photo of a Thai document: either a store receipt / tax invoice (ใบเสร็จ, ใบกำกับภาษี) or a bank / PromptPay / e-wallet transfer slip (สลิปโอนเงิน).
+const categoryGuide = () => CATS.map(c => {
+  const hint = [c.desc, HINTS[c.id]].filter(Boolean).join('; ');
+  return `  ${c.id} = "${c.name}"${hint ? ` (${hint})` : ''}`;
+}).join('\n');
+const systemPrompt = () => `You extract expense data from ONE photo of a Thai document: either a store receipt / tax invoice (ใบเสร็จ, ใบกำกับภาษี) or a bank / PromptPay / e-wallet transfer slip (สลิปโอนเงิน).
 Return only JSON that matches the schema.
 - doc_type: "slip" for bank/PromptPay/e-wallet transfer confirmations; otherwise "receipt".
 - merchant: for a receipt, the store or business name; for a slip, the RECIPIENT (ผู้รับ / ไปยัง / To), never the sender. Keep the original language and spelling.
 - date_raw: the transaction date exactly as printed (e.g. "07/12/2569", "7 ธ.ค. 67", "07 Dec 2024"). Empty string if not visible.
 - date: the same date as YYYY-MM-DD, keeping the SAME era as printed (Buddhist year 2569 stays 2569; a 2-digit Thai year 67 becomes 2567; Gregorian stays Gregorian). Empty string if unknown.
 - amount: the final amount actually paid in THB (รวมทั้งสิ้น / ยอดสุทธิ / Grand Total / Total, or จำนวนเงิน on a slip), after discounts and VAT. Plain number, no commas. null if unreadable.
-- category: best guess. food = meals, drinks, restaurants, cafes, food delivery, groceries that are mostly food. transport = fuel, tolls, taxi, ride-hailing, BTS/MRT, bus, parking, train/flight. goods = household items, personal care, clothes, electronics, general shopping. bills = electricity, water, phone, internet, rent, subscriptions, insurance, service fees. health = hospital, clinic, pharmacy, dental, medicine. other = anything else or unclear.
+- category: the id of the best matching category from this list (use "other" if none fits):
+${categoryGuide()}
 - confidence: a number from 0 to 1 for each field, how sure you are it is correct. Use below 0.6 when text is blurry, cut off, ambiguous, or the value is a guess. For a transfer slip to a person's name, category confidence should be low.`;
 
-const SCHEMA = {
+const buildSchema = () => ({
   name: 'thai_expense_document', strict: true,
   schema: {
     type:'object', additionalProperties:false,
@@ -452,7 +507,7 @@ const SCHEMA = {
       },
     },
   },
-};
+});
 
 async function postChat(apiKey, payload, signal){
   let res;
@@ -475,13 +530,13 @@ async function readReceipt(dataUrl, signal){
   const payload = {
     model,
     messages:[
-      {role:'system', content: SYSTEM_PROMPT},
+      {role:'system', content: systemPrompt()},
       {role:'user', content:[
         {type:'text', text:'อ่านเอกสารในรูปนี้'},
         {type:'image_url', image_url:{url: dataUrl, detail:'high'}},
       ]},
     ],
-    response_format:{type:'json_schema', json_schema: SCHEMA},
+    response_format:{type:'json_schema', json_schema: buildSchema()},
   };
   // โมเดลรุ่นใหม่เป็นแบบ reasoning: ตั้งให้คิดน้อยเพื่อความเร็วและประหยัด (รุ่น gpt-4 ไม่รองรับพารามิเตอร์นี้)
   if (!/^(gpt-4|chatgpt-4)/.test(model)) payload.reasoning_effort = 'low';
@@ -564,7 +619,7 @@ async function showError(msg, img){
   else if (v === 'manual') startManual(img);
 }
 function startManual(img){
-  state.draft = {id:null, merchant:'', date: todayISO(), amount:null, category:'food', docType:'receipt', note:'', conf:null, image: img || null, dateRaw:''};
+  state.draft = {id:null, merchant:'', date: todayISO(), amount:null, category: CAT.food ? 'food' : CATS[0].id, docType:'receipt', note:'', conf:null, image: img || null, dateRaw:''};
   go('#review');
 }
 
@@ -828,6 +883,15 @@ function renderSettings(){
       <button class="btn btn-soft" id="bLoadModels" style="margin-top:12px" ${s.apiKey ? '' : 'disabled'}>${ICON.download}โหลดรายชื่อโมเดลทั้งหมดจากบัญชี OpenAI</button>
       <p class="hint">ใบเสร็จทั่วไป GPT-6 Luna ก็พอ ถ้าอ่านพลาดบ่อย (ภาพเบลอ ลายมือ) ลองรุ่น Sol หรือ Astra ซึ่งแม่นกว่าแต่แพงกว่าหลายเท่า · ปุ่มโหลดรายชื่อจะดึงโมเดลที่บัญชีของคุณใช้ได้จริง แต่บางรุ่นอาจอ่านรูปไม่ได้ ถ้าขึ้น error ให้เปลี่ยนกลับ</p>
     </div>
+    <div class="card"><h2 class="h">หมวดรายจ่าย</h2>
+      <div class="cat-list">${CATS.map(c => `
+        <button class="cat-row" data-cat="${esc(c.id)}">
+          <span class="cat-ic" style="background:${c.color}22">${esc(c.icon)}</span>
+          <span class="cr-name">${esc(c.name)}${c.desc ? `<small>${esc(c.desc)}</small>` : ''}</span>
+          <span class="cr-edit">แก้ไข ›</span></button>`).join('')}</div>
+      <button class="btn btn-soft" id="bAddCat" ${CATS.length >= MAX_CATS ? 'disabled' : ''}>＋ เพิ่มหมวด</button>
+      <p class="hint">แตะหมวดเพื่อแก้ชื่อ ไอคอน หรือลบ · AI จะเลือกหมวดจากรายการนี้ให้อัตโนมัติ</p>
+    </div>
     <div class="card"><h2 class="h">สำรองข้อมูล</h2>
       <p class="hint" style="margin:0 0 12px">มีรายจ่ายทั้งหมด ${n} รายการ · ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องจะหายไป ควรส่งออกไฟล์สำรองเป็นระยะ</p>
       <div class="stack">
@@ -881,8 +945,10 @@ function renderSettings(){
     } catch(e){ hideOverlay(); toast('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต'); }
   };
 
+  $$('.cat-row').forEach(b => b.onclick = () => editCategory(CAT[b.dataset.cat]));
+  $('#bAddCat').onclick = () => editCategory(null);
   $('#bExp').onclick = () => download(`expenses-backup-${todayISO()}.json`,
-    JSON.stringify({app:'thai-expense-tracker', version:1, exportedAt:new Date().toISOString(), expenses:Store.all()}, null, 2), 'application/json');
+    JSON.stringify({app:'thai-expense-tracker', version:2, exportedAt:new Date().toISOString(), categories:CATS, expenses:Store.all()}, null, 2), 'application/json');
   $('#bCsv').onclick = () => download(`expenses-${todayISO()}.csv`, toCSV(Store.all()), 'text/csv;charset=utf-8');
   $('#bImp').onclick = () => $('#fileImport').click();
   $('#bWipe').onclick = async () => {
@@ -896,13 +962,69 @@ function renderSettings(){
   };
 }
 
+/** แผ่นเพิ่ม/แก้ไขหมวด (c = null คือเพิ่มใหม่) */
+function editCategory(c){
+  const isNew = !c, isOther = !!c && c.id === OTHER;
+  let icon = c ? c.icon : (CAT_EMOJIS.find(e => !CATS.some(x => x.icon === e)) || '📌');
+  const emojis = CAT_EMOJIS.includes(icon) ? CAT_EMOJIS : [icon].concat(CAT_EMOJIS);
+  const el = $('#modal');
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${isNew ? 'เพิ่มหมวด' : 'แก้ไขหมวด'}">
+    <h2>${isNew ? 'เพิ่มหมวดใหม่' : 'แก้ไขหมวด'}</h2>
+    <div class="field" data-f="cname"><div class="lbl">ชื่อหมวด</div>
+      <input class="input" id="cName" maxlength="30" placeholder="เช่น สัตว์เลี้ยง" value="${c ? esc(c.name) : ''}">
+      <div class="err-msg"></div></div>
+    <div class="field"><div class="lbl">ไอคอน</div>
+      <div class="emoji-grid">${emojis.map(e => `<button type="button" class="emo ${e === icon ? 'on' : ''}" data-e="${esc(e)}">${esc(e)}</button>`).join('')}</div></div>
+    <div class="field"><div class="lbl">คำอธิบายให้ AI (ไม่บังคับ)</div>
+      <input class="input" id="cDesc" maxlength="120" placeholder="เช่น อาหารแมว ทรายแมว คลินิกสัตว์" value="${c ? esc(c.desc) : ''}">
+      <div class="sub-hint">ช่วยให้ AI รู้ว่าใบเสร็จแบบไหนควรเข้าหมวดนี้</div></div>
+    <div class="stack">
+      <button class="btn btn-primary" id="cSave">${ICON.check}บันทึกหมวด</button>
+      ${!isNew && !isOther ? `<button class="btn btn-danger" id="cDel">${ICON.trash}ลบหมวดนี้</button>` : ''}
+      <button class="btn btn-outline" id="cCancel">ยกเลิก</button>
+    </div></div>`;
+  el.hidden = false;
+  const close = () => { el.hidden = true; el.innerHTML = ''; el.onclick = null; };
+  el.onclick = e => { if (e.target === el) close(); };
+  $$('.emo', el).forEach(b => b.onclick = () => { icon = b.dataset.e; $$('.emo', el).forEach(x => x.classList.toggle('on', x === b)); });
+  $('#cCancel').onclick = close;
+  $('#cSave').onclick = () => {
+    const name = $('#cName').value.trim(), desc = $('#cDesc').value.trim();
+    const fl = $('.field[data-f=cname]', el), fail = msg => { fl.classList.add('err'); $('.err-msg', fl).textContent = msg; };
+    if (!name) return fail('กรุณาตั้งชื่อหมวด');
+    if (CATS.some(x => x.name === name && (!c || x.id !== c.id))) return fail('มีหมวดชื่อนี้แล้ว');
+    let list;
+    if (isNew){
+      const used = CATS.map(x => x.color);
+      const color = CAT_COLORS.find(x => !used.includes(x)) || CAT_COLORS[CATS.length % CAT_COLORS.length];
+      list = CATS.concat([{id: 'c_' + uid(), name, icon, color, desc}]);
+    } else {
+      list = CATS.map(x => x.id === c.id ? {...x, name, icon, desc} : x);
+    }
+    if (saveCats(list)){ close(); toast(isNew ? `เพิ่มหมวด "${name}" แล้ว` : 'บันทึกหมวดแล้ว'); renderSettings(); }
+  };
+  if ($('#cDel')) $('#cDel').onclick = async () => {
+    close();
+    const n = Store.all().filter(e => e.category === c.id).length;
+    const ok = await modal({title:`ลบหมวด "${c.name}"?`,
+      body: n ? `มีรายจ่าย ${n} รายการในหมวดนี้ จะถูกย้ายไปหมวด "${CAT[OTHER].name}"` : 'ยังไม่มีรายจ่ายในหมวดนี้',
+      buttons:[{label:'ลบหมวด', cls:'btn-danger', value:true}, {label:'ไม่ลบ', value:false}]});
+    if (!ok) return;
+    if (n && !Store.save(Store.all().map(e => e.category === c.id ? {...e, category: OTHER, updatedAt: Date.now()} : e))) return;
+    if (saveCats(CATS.filter(x => x.id !== c.id))){ toast('ลบหมวดแล้ว'); renderSettings(); }
+  };
+}
+
 async function importFile(file){
   let data;
   try { data = JSON.parse(await file.text()); }
   catch(e){ toast('ไฟล์นี้ไม่ใช่ JSON ที่ถูกต้อง'); return; }
   const arr = Array.isArray(data) ? data : data && data.expenses;
   if (!Array.isArray(arr)){ toast('ไม่พบข้อมูลรายจ่ายในไฟล์นี้'); return; }
-  const clean = arr.map(cleanExpense).filter(Boolean), skipped = arr.length - clean.length;
+  // หมวดในไฟล์สำรองที่ยังไม่มีในเครื่องนี้ จะถูกเพิ่มเข้ามาด้วย
+  const newCats = (Array.isArray(data && data.categories) ? data.categories : []).map(cleanCat).filter(c => c && !CAT[c.id]);
+  const known = Object.assign({}, CAT, Object.fromEntries(newCats.map(c => [c.id, c])));
+  const clean = arr.map(x => cleanExpense(x, known)).filter(Boolean), skipped = arr.length - clean.length;
   if (!clean.length){ toast('ไม่มีรายการที่นำเข้าได้'); return; }
   const v = await modal({title:'นำเข้าข้อมูล', body:`พบ ${clean.length} รายการ${skipped ? ` (ข้าม ${skipped} รายการที่ข้อมูลไม่ครบ)` : ''}\nต้องการรวมกับข้อมูลเดิม หรือแทนที่ทั้งหมด?`, buttons:[
     {label:'รวมกับข้อมูลเดิม', cls:'btn-primary', value:'merge'},
@@ -911,7 +1033,8 @@ async function importFile(file){
   if (!v) return;
   let list = clean;
   if (v === 'merge'){ const map = new Map(Store.all().map(e => [e.id, e])); clean.forEach(e => map.set(e.id, e)); list = [...map.values()]; }
-  if (Store.save(list)){ toast(`นำเข้า ${clean.length} รายการแล้ว`); route(); }
+  if (newCats.length && !saveCats(CATS.concat(newCats))) return;
+  if (Store.save(list)){ toast(`นำเข้า ${clean.length} รายการแล้ว${newCats.length ? ` (+${newCats.length} หมวดใหม่)` : ''}`); route(); }
 }
 
 /* ===================== เริ่มต้น ===================== */
@@ -922,6 +1045,7 @@ $('#fileImport').addEventListener('change', e => { const f = e.target.files && e
 $('#ovCancel').onclick = () => { if (state.abort) state.abort.abort(); hideOverlay(); toast('ยกเลิกแล้ว'); };
 window.addEventListener('hashchange', route);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+loadCats();
 // ย้ายผู้ใช้ที่ยังใช้ค่าเริ่มต้นเดิม (gpt-4o-mini ซึ่งกำลังจะปิดบริการ) ไปใช้ค่าเริ่มต้นใหม่ ทำครั้งเดียว
 (() => { const s = lsGet(K_SET, null); if (s && s.model === 'gpt-4o-mini' && !s.migratedV2) Settings.set({model: DEFAULT_MODEL, migratedV2: true}); })();
 route();
