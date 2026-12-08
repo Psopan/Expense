@@ -211,15 +211,28 @@ const CATS = [
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const DOC = {receipt:'ใบเสร็จ', slip:'สลิปโอนเงิน'};
+// รายชื่อแนะนำ (ธ.ค. 2569) — ราคาต่อ 1 ล้าน token (input / output)
+const DEFAULT_MODEL = 'gpt-6-luna';
 const MODELS = [
-  ['gpt-4o-mini',  'gpt-4o-mini — ถูก เร็ว (ค่าเริ่มต้น)'],
-  ['gpt-4.1-mini', 'gpt-4.1-mini — ถูก อ่านดีขึ้น'],
-  ['gpt-4o',       'gpt-4o — แม่นกว่า แพงกว่า'],
+  ['gpt-6-luna',    'GPT-6 Luna — ถูกสุด เร็ว ($0.1 / $0.5) แนะนำ'],
+  ['gpt-6.1-terra', 'GPT-6.1 Terra — ระดับกลาง'],
+  ['gpt-6.2-sol',   'GPT-6.2 Sol — แม่นขึ้น ($2 / $10)'],
+  ['gpt-6.2-astra', 'GPT-6.2 Astra — เก่งที่สุด ($8 / $40)'],
 ];
+// โมเดลที่ OpenAI ประกาศเลิกให้บริการ → วันปิด
+const DEPRECATED = {
+  'gpt-5':'11 ธ.ค. 2569', 'gpt-5-mini':'11 ธ.ค. 2569', 'gpt-5-nano':'11 ธ.ค. 2569',
+  'gpt-4o':'14 ม.ค. 2570', 'gpt-4o-mini':'14 ม.ค. 2570', 'gpt-4.1':'14 ม.ค. 2570', 'gpt-4.1-mini':'14 ม.ค. 2570',
+  'gpt-5.1':'1 เม.ย. 2570', 'gpt-5.4-nano':'1 เม.ย. 2570',
+};
+const deprecatedOn = id => DEPRECATED[String(id).replace(/-\d{4}-\d{2}-\d{2}$/, '')] || '';
+const modelLabel = id => { const m = MODELS.find(x => x[0] === id); const d = deprecatedOn(id); return (m ? m[1] : id) + (d ? ` (ปิดบริการ ${d})` : ''); };
+// คัดเฉพาะโมเดลแชตที่น่าจะอ่านรูปได้ จากรายชื่อทั้งหมดในบัญชี
+const isChatModel = id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|tts|transcribe|search|image|embedding|moderation|instruct|codex|dall-e|whisper|sora|oss)/.test(id);
 const LOW = 0.8;               // ความมั่นใจต่ำกว่านี้ = เน้นสี
 const MAX_SIDE = 1280;         // ย่อรูปด้านยาวสุด (px)
 const JPEG_Q = 0.7;
-const AI_TIMEOUT = 90000;
+const AI_TIMEOUT = 120000;
 const K_EXP = 'expenses.v1', K_SET = 'settings.v1';
 
 const ICON = {
@@ -305,7 +318,7 @@ const Store = {
   },
 };
 const Settings = {
-  get(){ return Object.assign({apiKey:'', model:'gpt-4o-mini'}, lsGet(K_SET, {})); },
+  get(){ return Object.assign({apiKey:'', model: DEFAULT_MODEL, accountModels: []}, lsGet(K_SET, {})); },
   set(p){ return lsSet(K_SET, Object.assign(this.get(), p)); },
 };
 
@@ -441,24 +454,13 @@ const SCHEMA = {
   },
 };
 
-async function readReceipt(dataUrl, signal){
-  const {apiKey, model} = Settings.get();
+async function postChat(apiKey, payload, signal){
   let res;
   try {
     res = await fetch('https://api.openai.com/v1/chat/completions', {
       method:'POST', signal,
       headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + apiKey},
-      body: JSON.stringify({
-        model,
-        messages:[
-          {role:'system', content: SYSTEM_PROMPT},
-          {role:'user', content:[
-            {type:'text', text:'อ่านเอกสารในรูปนี้'},
-            {type:'image_url', image_url:{url: dataUrl, detail:'high'}},
-          ]},
-        ],
-        response_format:{type:'json_schema', json_schema: SCHEMA},
-      }),
+      body: JSON.stringify(payload),
     });
   } catch(e){
     if (e.name === 'AbortError') throw e;
@@ -466,13 +468,35 @@ async function readReceipt(dataUrl, signal){
   }
   let body = null;
   try { body = await res.json(); } catch(e){}
+  return {res, body};
+}
+async function readReceipt(dataUrl, signal){
+  const {apiKey, model} = Settings.get();
+  const payload = {
+    model,
+    messages:[
+      {role:'system', content: SYSTEM_PROMPT},
+      {role:'user', content:[
+        {type:'text', text:'อ่านเอกสารในรูปนี้'},
+        {type:'image_url', image_url:{url: dataUrl, detail:'high'}},
+      ]},
+    ],
+    response_format:{type:'json_schema', json_schema: SCHEMA},
+  };
+  // โมเดลรุ่นใหม่เป็นแบบ reasoning: ตั้งให้คิดน้อยเพื่อความเร็วและประหยัด (รุ่น gpt-4 ไม่รองรับพารามิเตอร์นี้)
+  if (!/^(gpt-4|chatgpt-4)/.test(model)) payload.reasoning_effort = 'low';
+  let {res, body} = await postChat(apiKey, payload, signal);
+  if (res.status === 400 && payload.reasoning_effort && /reasoning/i.test((body && body.error && body.error.message) || '')){
+    delete payload.reasoning_effort;                       // โมเดลนี้ไม่รับ reasoning_effort → ลองใหม่โดยไม่ส่ง
+    ({res, body} = await postChat(apiKey, payload, signal));
+  }
   if (!res.ok){
     const msg = (body && body.error && body.error.message) || '';
     if (res.status === 401) throw new Error('API Key ไม่ถูกต้องหรือถูกยกเลิกแล้ว ตรวจสอบในหน้าตั้งค่า');
     if (res.status === 429) throw new Error(/quota|billing|credit/i.test(msg)
       ? 'เครดิตหรือวงเงินในบัญชี OpenAI หมด เติมเงินหรือเพิ่มวงเงินก่อน'
       : 'ส่งคำขอถี่เกินไป รอสักครู่แล้วลองใหม่');
-    if (res.status === 404 || /model/i.test(msg)) throw new Error(`ใช้โมเดล "${model}" ไม่ได้ ลองเปลี่ยนโมเดลในหน้าตั้งค่า\n(${msg.slice(0, 140)})`);
+    if (res.status === 404 || /model|image/i.test(msg)) throw new Error(`ใช้โมเดล "${model}" อ่านรูปไม่ได้ หรือบัญชีนี้ยังไม่มีสิทธิ์ใช้ ลองเปลี่ยนโมเดลในหน้าตั้งค่า\n(${msg.slice(0, 140)})`);
     throw new Error(`OpenAI ตอบกลับผิดพลาด (${res.status})\n${msg.slice(0, 160)}`);
   }
   const m = body && body.choices && body.choices[0] && body.choices[0].message;
@@ -560,9 +584,12 @@ function go(h){ if (location.hash === h) route(); else location.hash = h; }
 /* ===================== หน้า: บันทึก ===================== */
 function renderScan(){
   setTitle('บันทึกรายจ่าย');
-  const hasKey = !!Settings.get().apiKey;
+  const {apiKey, model} = Settings.get(), hasKey = !!apiKey, dep = deprecatedOn(model);
   const m = thisMonth();
   app.innerHTML = `
+    ${hasKey && dep ? `<div class="card notice"><b>โมเดล ${esc(model)} จะถูกปิดบริการ ${dep}</b>
+      <p>หลังจากนั้นจะอ่านใบเสร็จไม่ได้ ควรเปลี่ยนเป็นรุ่นใหม่</p>
+      <a class="btn btn-primary" href="#settings">เปลี่ยนโมเดล</a></div>` : ''}
     ${hasKey ? '' : `<div class="card notice"><b>ยังไม่ได้ใส่ OpenAI API Key</b>
       <p>ต้องใส่ API Key ก่อน AI จึงจะอ่านใบเสร็จให้ได้ (กรอกเองได้ตามปกติ)</p>
       <a class="btn btn-primary" href="#settings">ไปหน้าตั้งค่า</a></div>`}
@@ -779,7 +806,10 @@ function toCSV(list){
 function renderSettings(){
   setTitle('ตั้งค่า');
   const s = Settings.get(), n = Store.all().length;
-  const custom = !MODELS.some(m => m[0] === s.model);
+  const acct = (Array.isArray(s.accountModels) ? s.accountModels : []).filter(id => !MODELS.some(m => m[0] === id));
+  const custom = !MODELS.some(m => m[0] === s.model) && !acct.includes(s.model);
+  const opt = id => `<option value="${esc(id)}" ${s.model === id ? 'selected' : ''}>${esc(modelLabel(id))}</option>`;
+  const dep = deprecatedOn(s.model);
   app.innerHTML = `
     <div class="card"><h2 class="h">OpenAI API Key</h2>
       <div class="keyrow"><input class="input" id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-..." value="${esc(s.apiKey)}">
@@ -789,10 +819,14 @@ function renderSettings(){
       <p class="hint">Key เก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น และถูกส่งตรงไปที่ api.openai.com ตอนอ่านเอกสาร · แนะนำให้ตั้งวงเงินใช้จ่าย (usage limit) ในบัญชี OpenAI และอย่าใช้แอปนี้บนเครื่องที่คนอื่นใช้ร่วม</p>
     </div>
     <div class="card"><h2 class="h">โมเดล AI ที่ใช้อ่านเอกสาร</h2>
-      <select class="input" id="model">${MODELS.map(([v, l]) => `<option value="${v}" ${s.model === v ? 'selected' : ''}>${l}</option>`).join('')}
+      ${dep ? `<div class="banner warn">⚠ โมเดล ${esc(s.model)} จะถูกปิดบริการ ${dep} — ควรเปลี่ยนเป็นรุ่นใหม่</div>` : ''}
+      <select class="input" id="model">
+        <optgroup label="แนะนำ">${MODELS.map(m => opt(m[0])).join('')}</optgroup>
+        ${acct.length ? `<optgroup label="ทั้งหมดในบัญชีของคุณ (${acct.length})">${acct.map(opt).join('')}</optgroup>` : ''}
         <option value="__custom" ${custom ? 'selected' : ''}>ระบุชื่อโมเดลเอง…</option></select>
-      <input class="input" id="modelCustom" placeholder="ชื่อโมเดล เช่น gpt-4.1" value="${custom ? esc(s.model) : ''}" style="margin-top:10px" ${custom ? '' : 'hidden'} autocapitalize="off" spellcheck="false">
-      <p class="hint">ถ้า AI อ่านพลาดบ่อย ลองเปลี่ยนเป็นรุ่นที่ใหญ่ขึ้น (แม่นกว่า แต่แพงกว่า) · โมเดลต้องรองรับการอ่านรูปภาพ</p>
+      <input class="input" id="modelCustom" placeholder="ชื่อโมเดล เช่น gpt-6.2-sol" value="${custom ? esc(s.model) : ''}" style="margin-top:10px" ${custom ? '' : 'hidden'} autocapitalize="off" spellcheck="false">
+      <button class="btn btn-soft" id="bLoadModels" style="margin-top:12px" ${s.apiKey ? '' : 'disabled'}>${ICON.download}โหลดรายชื่อโมเดลทั้งหมดจากบัญชี OpenAI</button>
+      <p class="hint">ใบเสร็จทั่วไป GPT-6 Luna ก็พอ ถ้าอ่านพลาดบ่อย (ภาพเบลอ ลายมือ) ลองรุ่น Sol หรือ Astra ซึ่งแม่นกว่าแต่แพงกว่าหลายเท่า · ปุ่มโหลดรายชื่อจะดึงโมเดลที่บัญชีของคุณใช้ได้จริง แต่บางรุ่นอาจอ่านรูปไม่ได้ ถ้าขึ้น error ให้เปลี่ยนกลับ</p>
     </div>
     <div class="card"><h2 class="h">สำรองข้อมูล</h2>
       <p class="hint" style="margin:0 0 12px">มีรายจ่ายทั้งหมด ${n} รายการ · ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องจะหายไป ควรส่งออกไฟล์สำรองเป็นระยะ</p>
@@ -829,9 +863,23 @@ function renderSettings(){
   const sel = $('#model'), mc = $('#modelCustom');
   sel.onchange = () => {
     if (sel.value === '__custom'){ mc.hidden = false; mc.focus(); return; }
-    mc.hidden = true; Settings.set({model: sel.value}); toast('เปลี่ยนโมเดลแล้ว');
+    mc.hidden = true; Settings.set({model: sel.value}); toast('เปลี่ยนโมเดลเป็น ' + sel.value); renderSettings();
   };
   mc.onchange = () => { const v = mc.value.trim(); if (v){ Settings.set({model: v}); toast('เปลี่ยนโมเดลเป็น ' + v); } };
+  $('#bLoadModels').onclick = async () => {
+    showOverlay('กำลังโหลดรายชื่อโมเดล…', false);
+    try {
+      const r = await fetch('https://api.openai.com/v1/models', {headers:{'Authorization':'Bearer ' + Settings.get().apiKey}});
+      const j = await r.json().catch(() => null);
+      hideOverlay();
+      if (!r.ok){ toast(r.status === 401 ? 'Key ไม่ถูกต้อง' : `โหลดไม่สำเร็จ (รหัส ${r.status})`); return; }
+      const ids = ((j && j.data) || []).map(m => m.id).filter(isChatModel)
+        .sort((a, b) => b.localeCompare(a, undefined, {numeric:true}));
+      Settings.set({accountModels: ids});
+      toast(`พบ ${ids.length} โมเดล เลือกได้ในรายการด้านบน`);
+      renderSettings();
+    } catch(e){ hideOverlay(); toast('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต'); }
+  };
 
   $('#bExp').onclick = () => download(`expenses-backup-${todayISO()}.json`,
     JSON.stringify({app:'thai-expense-tracker', version:1, exportedAt:new Date().toISOString(), expenses:Store.all()}, null, 2), 'application/json');
@@ -874,6 +922,8 @@ $('#fileImport').addEventListener('change', e => { const f = e.target.files && e
 $('#ovCancel').onclick = () => { if (state.abort) state.abort.abort(); hideOverlay(); toast('ยกเลิกแล้ว'); };
 window.addEventListener('hashchange', route);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// ย้ายผู้ใช้ที่ยังใช้ค่าเริ่มต้นเดิม (gpt-4o-mini ซึ่งกำลังจะปิดบริการ) ไปใช้ค่าเริ่มต้นใหม่ ทำครั้งเดียว
+(() => { const s = lsGet(K_SET, null); if (s && s.model === 'gpt-4o-mini' && !s.migratedV2) Settings.set({model: DEFAULT_MODEL, migratedV2: true}); })();
 route();
 
 // สำหรับทดสอบผ่าน console
